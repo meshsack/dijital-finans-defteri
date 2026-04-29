@@ -32,7 +32,7 @@ except ImportError:
 MODEL = "claude-sonnet-4-6"
 NICHE = "Finansal Raporlama / Eğitim Sektörü"
 TONE = "Profesyonel ama samimi — bilgi paylaşan uzman dostu"
-POSTS_PER_WEEK = 3
+POSTS_PER_WEEK = 1
 
 # Tüm ajanlarda paylaşılan bağlam (prompt caching için cache_control ile gönderilir)
 SHARED_CONTEXT = f"""
@@ -138,7 +138,7 @@ def get_posting_schedule() -> list:
       Pazar   19:00 — hafta sonu rahat okuma zamanı
     """
     optimal = {1: ("Salı", "09:00"), 3: ("Perşembe", "12:00"), 6: ("Pazar", "19:00")}
-    schedule, current = [], datetime.now() + timedelta(days=1)
+    schedule, current = [], datetime.now()
     while len(schedule) < POSTS_PER_WEEK:
         if current.weekday() in optimal:
             gun, saat = optimal[current.weekday()]
