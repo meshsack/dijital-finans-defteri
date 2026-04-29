@@ -1,0 +1,47 @@
+name: Haftalık İçerik Üretici
+
+on:
+  schedule:
+    # Salı 09:00 TR = Salı 06:00 UTC
+    - cron: '0 6 * * 2'
+    # Perşembe 12:00 TR = Perşembe 09:00 UTC
+    - cron: '0 9 * * 4'
+    # Pazar 19:00 TR = Pazar 16:00 UTC
+    - cron: '0 16 * * 0'
+  workflow_dispatch:   # Manuel tetikleme için
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python kurulumu
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bağımlılıkları yükle
+        run: pip install -r linkedin_sistemi/requirements.txt
+
+      - name: İçerik üret (main.py)
+        working-directory: linkedin_sistemi
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python main.py
+
+      - name: posts.json güncelle
+        run: python linkedin_sistemi/append_posts.py
+
+      - name: Değişiklikleri commit et ve push yap
+        run: |
+          git config user.name  "linkedin-bot"
+          git config user.email "bot@dijital-finans-defteri"
+          git add posts.json linkedin_sistemi/linkedin_icerikleri_*.json
+          git diff --staged --quiet && echo "Yeni içerik yok." || \
+            git commit -m "✍️ Haftalık içerik güncellendi $(date +'%d.%m.%Y')"
+          git push

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dijital Finans Defteri</title>
+  <meta name="description" content="Eğitim sektörü için finansal içgörüler — haftalık otomatik güncellenir.">
+  <meta property="og:title" content="Dijital Finans Defteri">
+  <meta property="og:description" content="Eğitim sektörü için finansal içgörüler">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container">
+    <div class="header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-icon">📊</span>
+        <div>
+          <div class="brand-name">Dijital Finans Defteri</div>
+          <div class="brand-sub">Eğitim Sektörü · Finansal İçgörüler</div>
+        </div>
+      </a>
+      <a class="li-btn" href="https://www.linkedin.com/in/meshsack" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.95v5.66H9.37V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.35-1.85 3.58 0 4.24 2.36 4.24 5.43v6.31zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zm1.78 13.02H3.56V9h3.56v11.45zM22.23 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.73V1.73C24 .77 23.21 0 22.23 0z"/></svg>
+        LinkedIn
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <p class="feed-header">Haftalık içerik — <span id="post-count"></span> yazı</p>
+    <div id="feed"></div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    Yapay zeka ile üretilmektedir · Haftalık güncellenir ·
+    <a href="https://www.linkedin.com/in/meshsack" target="_blank" rel="noopener">LinkedIn</a>
+  </div>
+</footer>
+
+<script>
+  const PREVIEW_LEN = 300;
+
+  function formatDate(iso) {
+    const d = new Date(iso + 'T12:00:00');
+    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderText(raw) {
+    let s = escapeHtml(raw);
+    // Bold **text**
+    s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    // Paragraphs on double newline
+    return s.split(/\n\n+/).map(para => {
+      const lines = para.replace(/\n/g, '<br>');
+      return `<p>${lines}</p>`;
+    }).join('');
+  }
+
+  function makeCard(post, idx) {
+    const dateStr = formatDate(post.yayim_tarihi);
+    const rawText = post.icerik || '';
+
+    // Preview: plain text, first PREVIEW_LEN chars
+    const plainPreview = rawText.replace(/\*\*/g, '').replace(/\n/g, ' ');
+    const previewText  = escapeHtml(
+      plainPreview.length > PREVIEW_LEN
+        ? plainPreview.slice(0, PREVIEW_LEN) + '…'
+        : plainPreview
+    );
+    const hasMore = rawText.length > PREVIEW_LEN;
+
+    const fullHtml  = renderText(rawText);
+    const tagsHtml  = (post.hashtagler || [])
+      .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
+      .join('');
+
+    return `
+<article class="post-card" id="post-${idx}">
+  <div class="card-top">
+    <div class="author">
+      <div class="avatar">💼</div>
+      <div class="author-info">
+        <div class="name">Dijital Finans Defteri</div>
+        <div class="meta">${post.yayim_gunu} · ${dateStr} · ${post.yayim_saati}</div>
+      </div>
+    </div>
+    <div class="post-date-badge">${post.yayim_tarihi}</div>
+  </div>
+
+  <h2 class="card-title">${escapeHtml(post.baslik)}</h2>
+
+  <div class="card-body">
+    <span class="preview" id="preview-${idx}">${previewText}</span>
+    <div class="full-text" id="full-${idx}">${fullHtml}</div>
+    ${hasMore
+      ? `<button class="see-more-btn" onclick="toggle(${idx}, this)">Devamını gör →</button>`
+      : ''}
+  </div>
+
+  ${tagsHtml ? `<hr class="card-divider"><div class="hashtags">${tagsHtml}</div>` : ''}
+</article>`;
+  }
+
+  function toggle(idx, btn) {
+    const preview = document.getElementById('preview-' + idx);
+    const full    = document.getElementById('full-' + idx);
+    const open    = full.classList.toggle('open');
+    preview.style.display = open ? 'none' : 'block';
+    btn.textContent = open ? '← Küçült' : 'Devamını gör →';
+  }
+
+  async function loadPosts() {
+    const feed = document.getElementById('feed');
+    try {
+      const resp  = await fetch('posts.json?v=' + Date.now());
+      if (!resp.ok) throw new Error(resp.status);
+      const posts = await resp.json();
+
+      // Sort newest first
+      posts.sort((a, b) => b.yayim_tarihi.localeCompare(a.yayim_tarihi));
+
+      document.getElementById('post-count').textContent = posts.length;
+      feed.innerHTML = posts.map((p, i) => makeCard(p, i)).join('');
+    } catch (err) {
+      feed.innerHTML = `<div class="empty">İçerikler yüklenirken hata oluştu: ${err.message}</div>`;
+    }
+  }
+
+  loadPosts();
+</script>
+
+</body>
+</html>
